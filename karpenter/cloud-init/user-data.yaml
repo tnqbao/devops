@@ -46,8 +46,14 @@ write_files:
       node-name: "{{ .Metadata.Hostname }}"
       node-ip: "$ip"
       flannel-iface: tailscale0
+      node-taint:
+        - "karpenter-test=true:NoSchedule"
+        - "karpenter.sh/unregistered:NoExecute"
       kubelet-arg:
+        - "cloud-provider=external"
         - "provider-id={{ .Metadata.ProviderID }}"
+      kube-proxy-arg:
+        - "metrics-bind-address=0.0.0.0"
       EOF
       INSTALL_K3S_VERSION='v1.34.6+k3s1' INSTALL_K3S_EXEC=agent sh /run/karpenter-bootstrap/install-k3s.sh
 runcmd:
