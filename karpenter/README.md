@@ -44,4 +44,17 @@ The two-hour K3s join token is suitable only for a controlled test. A production
 
 ## Validation status
 
-Controller installation and readiness, Proxmox TLS-authenticated API access, read-only access to the fixed VM, dedicated ISO storage visibility, unmanaged template discovery, and server-side dry-run of the worker manifests have been verified. VM provisioning, K3s registration, and consolidation remain unverified until the bootstrap key is supplied and the test is executed.
+### Live end-to-end test — 2026-12-14
+
+PASS on Proxmox VE 8.4 and K3s v1.34.6+k3s1:
+
+- Controller Ready, TLS-authenticated Proxmox API access, isolated VM pool and dedicated cloud-init ISO storage.
+- Pending smoke Pod generated one NodeClaim and automatically cloned and started a Debian 12 worker (1 vCPU, 2 GiB RAM).
+- Cloud-init installed Tailscale and K3s; the worker registered with the correct Proxmox Provider ID. NodeClaim Launched, Registered, Initialized and Ready were all True.
+- Smoke Pod became Running in approximately 3m20s from creation. Cluster DNS resolved the Kubernetes service and HTTPS to its ClusterIP returned HTTP 401 for an anonymous request, confirming network reachability.
+- Cloud-init ISO was detached after registration.
+- Deleting the smoke Pod triggered empty-node consolidation without manual VM deletion. The VM, local disk, Kubernetes Node and NodeClaim were all removed. The test NodePool returned to zero nodes, and the control plane remained Ready.
+
+The observed VM disk was 33 GiB despite the 12 GiB NodeClass setting: the provider selects the greater of the NodeClass size and the instance type's default ephemeral storage capacity (30 GiB). Tune custom instance types before production if lower disk allocation is required.
+
+The validated configuration is an isolated smoke-test pool, not an unrestricted production pool. The supplied Tailscale enrollment key and two-hour K3s bootstrap token require a renewal strategy before subsequent automatic provisioning. Do not assume they remain valid indefinitely. Existing local-path persistent volumes must be migrated before running stateful workloads on disposable workers.
