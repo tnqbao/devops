@@ -1,0 +1,55 @@
+#cloud-config
+hostname: {{ .Metadata.Hostname }}
+manage_etc_hosts: true
+package_update: true
+packages:
+  - curl
+  - ca-certificates
+  - qemu-guest-agent
+write_files:
+  - path: /run/karpenter-bootstrap/tailscale-key
+    permissions: '0600'
+    encoding: b64
+    content: {{ get .Values "TailscaleAuthKeyB64" }}
+  - path: /run/karpenter-bootstrap/server-url
+    permissions: '0600'
+    encoding: b64
+    content: {{ get .Values "K3sServerURLB64" }}
+  - path: /etc/rancher/k3s/agent-token
+    permissions: '0600'
+    encoding: b64
+    content: {{ get .Values "K3sTokenB64" }}
+  - path: /usr/local/sbin/bootstrap-k3s-worker
+    permissions: '0700'
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      umask 077
+      server=$(cat /run/karpenter-bootstrap/server-url)
+      case "$server" in https://*) ;; *) exit 1 ;; esac
+      curl -fsSL --retry 3 https://tailscale.com/install.sh -o /run/karpenter-bootstrap/install-tailscale.sh
+      sh /run/karpenter-bootstrap/install-tailscale.sh
+      systemctl enable --now tailscaled
+      tailscale up --auth-key=file:/run/karpenter-bootstrap/tailscale-key --accept-dns=false --hostname="{{ .Metadata.Hostname }}"
+      rm -f /run/karpenter-bootstrap/tailscale-key
+      ip=""
+      for attempt in $(seq 1 30); do
+        ip=$(tailscale ip -4 2>/dev/null || true)
+        [ -n "$ip" ] && break
+        sleep 2
+      done
+      test -n "$ip"
+      curl -fsSL --retry 3 https://get.k3s.io -o /run/karpenter-bootstrap/install-k3s.sh
+      cat > /etc/rancher/k3s/config.yaml <<EOF
+      server: "$server"
+      token-file: /etc/rancher/k3s/agent-token
+      node-name: "{{ .Metadata.Hostname }}"
+      node-ip: "$ip"
+      flannel-iface: tailscale0
+      kubelet-arg:
+        - "provider-id={{ .Metadata.ProviderID }}"
+      EOF
+      INSTALL_K3S_VERSION='v1.34.6+k3s1' INSTALL_K3S_EXEC=agent sh /run/karpenter-bootstrap/install-k3s.sh
+runcmd:
+  - [systemctl, enable, --now, qemu-guest-agent.service]
+  - [/usr/local/sbin/bootstrap-k3s-worker]
