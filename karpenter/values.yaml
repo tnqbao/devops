@@ -1,0 +1,35 @@
+replicaCount: 1
+nodeSelector:
+  kubernetes.io/hostname: master
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+existingConfigSecret: karpenter-provider-proxmox-config
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+extraEnvs:
+  - name: SSL_CERT_FILE
+    value: /etc/proxmox-ca/ca.crt
+extraVolumes:
+  - name: proxmox-ca
+    configMap:
+      name: karpenter-proxmox-ca
+extraVolumeMounts:
+  - name: proxmox-ca
+    mountPath: /etc/proxmox-ca
+    readOnly: true
+customResources:
+  nodeClass:
+    default:
+      enabled: false
+  nodePools:
+    default:
+      enabled: false
+  nodeTemplate:
+    default:
+      enabled: false
