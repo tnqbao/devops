@@ -48,6 +48,6 @@ For RabbitMQ consumers, add a workload-specific ScaledObject using queue length 
 
 ## Validation
 
-Configuration prepared against the pinned chart's published values. Helm rendering, server-side validation, readiness, and live scaling must still be verified against the target cluster; no live deployment or test has been claimed.
+Live validation on the Gauas K3s v1.34.6+k3s1 cluster (2026-12-14): Helm chart 2.21.1 rendered and installed successfully. Operator, metrics API server, and admission webhooks all Ready on master. External metrics APIService Available; existing resource metrics API remains Available. Isolated cron smoke test passed: deployment scaled from 0 to 1 Ready replica, external metric returned 1, then scaled back to 0 after moving the activation window outside the current time. Test namespace removed. No production ScaledObjects or ScaledJobs created. End-to-end Karpenter VM provisioning has not been tested with KEDA.
 
 References: https://keda.sh/docs/2.21/deploy/ and https://keda.sh/docs/2.21/scalers/cron/.
