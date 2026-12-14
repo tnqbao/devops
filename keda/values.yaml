@@ -1,0 +1,38 @@
+# Keep autoscaling control components on the fixed K3s control plane.
+nodeSelector:
+  kubernetes.io/hostname: master
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+
+operator:
+  replicaCount: 1
+metricsServer:
+  enabled: true
+  registerAPIService: true
+  replicaCount: 1
+webhooks:
+  enabled: true
+  replicaCount: 1
+
+# Small homelab starting budget; measure and adjust after deployment.
+resources:
+  operator:
+    requests:
+      cpu: 100m
+      memory: 100Mi
+    limits:
+      memory: 384Mi
+  metricServer:
+    requests:
+      cpu: 100m
+      memory: 100Mi
+    limits:
+      memory: 256Mi
+  webhooks:
+    requests:
+      cpu: 100m
+      memory: 100Mi
+    limits:
+      memory: 256Mi
