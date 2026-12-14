@@ -1,0 +1,70 @@
+# Opt-in, isolated KEDA-only smoke test.
+# Before applying, choose an upcoming UTC start/end window (see README).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keda-smoke
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smoke
+  namespace: keda-smoke
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: keda-smoke
+  template:
+    metadata:
+      labels:
+        app: keda-smoke
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: master
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: smoke
+          image: alpine:3.22
+          command: ["/bin/sh", "-c", "exec sleep 3600"]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: smoke
+  namespace: keda-smoke
+spec:
+  scaleTargetRef:
+    name: smoke
+  pollingInterval: 10
+  cooldownPeriod: 30
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  triggers:
+    - type: cron
+      metadata:
+        timezone: Etc/UTC
+        start: "0 9 * * *"
+        end: "5 9 * * *"
+        desiredReplicas: "1"
